@@ -121,10 +121,32 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
     }, 100);
   };
 
+  const [chatWarning, setChatWarning] = useState("");
+
+  const containsOffPlatformInfo = (text: string) => {
+    const normalized = text.replace(/[\s-().]/g, "");
+    const phonePattern = /(\+?92\d{9,10}|03\d{9}|\d{10,})/;
+    const ibanPattern = /PK\d{2}[A-Z]{4}\d{10,}/i;
+    const emailPattern = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/;
+    const offPlatformKeywords = /(wa\.me|whatsapp|https?:\/\/|jazzcash|easypaisa|sadapay|nayapay|iban|bank\s*account|account\s*number)/i;
+    return (
+      phonePattern.test(normalized) ||
+      ibanPattern.test(normalized) ||
+      emailPattern.test(text) ||
+      offPlatformKeywords.test(text)
+    );
+  };
+
   const handleSendMessage = async () => {
     if (!inputText.trim()) return;
     
     const text = inputText.trim();
+    if (containsOffPlatformInfo(text)) {
+      setChatWarning("For your safety, sharing phone numbers, bank/wallet details, or external payment links is blocked. Keep payments on Curio to stay covered by Buyer Protection.");
+      return;
+    }
+
+    setChatWarning("");
     setInputText("");
 
     await supabase.from("chat_message").insert({
@@ -596,18 +618,32 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
 
       {/* Input Area */}
       <div className="bg-white p-4 shrink-0 pb-safe shadow-[0_-4px_20px_-10px_rgba(0,0,0,0.05)] z-10 relative">
-        <form onSubmit={(e) => { e.preventDefault(); handleSendMessage(); }} className="max-w-4xl mx-auto flex gap-3">
-          <input
-            type="text"
-            value={inputText}
-            onChange={(e) => setInputText(e.target.value)}
-            placeholder="Type a message..."
-            className="flex-1 h-12 bg-surface-dim border-none rounded-full px-6 text-sm font-sans focus:outline-none focus:ring-2 focus:ring-surface-container transition-all text-on-surface"
-          />
-          <Button type="submit" disabled={!inputText.trim()} className="h-12 w-12 rounded-full p-0 flex items-center justify-center bg-primary hover:bg-primary-container text-on-primary border-none shadow-sm cursor-pointer">
-            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="ml-0.5"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
-          </Button>
-        </form>
+        <div className="max-w-4xl mx-auto">
+          {chatWarning ? (
+            <p className="text-xs font-semibold text-red-600 bg-red-50 border border-red-200 rounded-xl px-3 py-2 mb-2">
+              {chatWarning}
+            </p>
+          ) : (
+            <p className="text-[11px] text-surface-tint text-center mb-2">
+              Keep all payments on Curio to stay covered by Buyer Protection. Sharing phone numbers or bank details is prohibited.
+            </p>
+          )}
+          <form onSubmit={(e) => { e.preventDefault(); handleSendMessage(); }} className="flex gap-3">
+            <input
+              type="text"
+              value={inputText}
+              onChange={(e) => {
+                setInputText(e.target.value);
+                if (chatWarning) setChatWarning("");
+              }}
+              placeholder="Type a message..."
+              className="flex-1 h-12 bg-surface-dim border-none rounded-full px-6 text-sm font-sans focus:outline-none focus:ring-2 focus:ring-surface-container transition-all text-on-surface"
+            />
+            <Button type="submit" disabled={!inputText.trim()} className="h-12 w-12 rounded-full p-0 flex items-center justify-center bg-primary hover:bg-primary-container text-on-primary border-none shadow-sm cursor-pointer">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="ml-0.5"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
+            </Button>
+          </form>
+        </div>
       </div>
     </main>
   );

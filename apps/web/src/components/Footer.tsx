@@ -48,6 +48,7 @@ export function Footer() {
             <ul className="space-y-4 text-sm text-white/70 font-light">
               <li><Link href="/privacy" className="hover:text-white transition-colors">{t("footer.privacy")}</Link></li>
               <li><Link href="/terms" className="hover:text-white transition-colors">{t("footer.terms")}</Link></li>
+              <li><Link href="/seller-agreement" className="hover:text-white transition-colors">{t("footer.sellerAgreement")}</Link></li>
               <li><Link href="/shipping-policy" className="hover:text-white transition-colors">{t("footer.shipping")}</Link></li>
               <li><Link href="/returns" className="hover:text-white transition-colors">{t("footer.returns")}</Link></li>
               <li><Link href="/cancellation" className="hover:text-white transition-colors">{t("footer.cancellation")}</Link></li>
