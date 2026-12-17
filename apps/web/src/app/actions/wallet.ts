@@ -27,32 +27,48 @@ export interface Wallet {
 }
 
 /**
- * Fetches the user's wallet. If they don't have one, creates it.
+ * Internal helper: fetches or creates a wallet for a given userId without session checks.
+ * Only called by server-side flows (after caller auth/authorization is already verified).
  */
-export async function getWalletBalance(userId: string) {
-  // Use admin client to bypass RLS for internal wallet operations
+async function ensureWallet(userId: string) {
   const supabase = await createAdminClient()
-  
-  // Try to fetch existing wallet
-  let { data: wallet, error: fetchError } = await supabase
+
+  const { data: existingWallet, error: fetchError } = await supabase
     .from('wallet')
     .select('*')
     .eq('user_id', userId)
     .single()
 
+  let wallet = existingWallet
+
   if (fetchError && fetchError.code === 'PGRST116') {
-    // Wallet doesn't exist, create it
     const { data: newWallet, error: insertError } = await supabase
       .from('wallet')
       .insert({ user_id: userId, balance: 0 })
       .select()
       .single()
-      
+
     if (insertError) throw new Error(`Failed to create wallet: ${insertError.message}`)
     wallet = newWallet
   } else if (fetchError) {
     throw new Error(`Failed to fetch wallet: ${fetchError.message}`)
   }
+
+  return wallet
+}
+
+/**
+ * Fetches the logged-in user's wallet. If they don't have one, creates it.
+ */
+export async function getWalletBalance(userId: string) {
+  const userClient = await createClient()
+  const { data: { user }, error: authError } = await userClient.auth.getUser()
+  if (authError || !user || user.id !== userId) {
+    throw new Error("Unauthorized")
+  }
+
+  const supabase = await createAdminClient()
+  const wallet = await ensureWallet(userId)
 
   // Fetch recent transactions
   const { data: transactions, error: txError } = await supabase
@@ -72,7 +88,7 @@ export async function getWalletBalance(userId: string) {
  * amount must be a positive number. In DB, it will be negative to deduct balance.
  */
 export async function requestWithdrawal(userId: string, amount: number) {
-  if (amount <= 0) throw new Error("Withdrawal amount must be greater than 0")
+  if (!Number.isFinite(amount) || amount <= 0) throw new Error("Withdrawal amount must be greater than 0")
 
   // First verify the logged-in user matches the userId to prevent CSRF/spoofing
   const userClient = await createClient()
@@ -134,7 +150,7 @@ export async function creditSellerEarning(transactionId: number) {
   if (tx.payment_gateway === 'cod') throw new Error("COD transactions do not credit digital wallet")
 
   // 2. Get Seller Wallet (Create if doesn't exist)
-  const { wallet } = await getWalletBalance(tx.seller_id)
+  const wallet = await ensureWallet(tx.seller_id)
 
   // 3. Insert earning
   // Idempotency: The DB constraint UNIQUE(wallet_id, transaction_id, type) ensures this only succeeds once.

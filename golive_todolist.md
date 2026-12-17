@@ -6,14 +6,14 @@ Pre-launch checklist based on the codebase & compliance review.
 
 ## 1. Swich Live Onboarding & Payment Security
 - [ ] Complete Swich live merchant onboarding and obtain live `SWICH_BASE_URL`, `SWICH_CLIENT_ID`, and `SWICH_SECRET_KEY`.
-- [ ] **Fix Swich callback checksum bypass** (`apps/web/src/app/api/payment/swich/callback/route.ts`): require valid `checksum`, `transactionId`, and `amount` before running the fallback DB update (or rely strictly on the signed webhook).
-- [ ] **Lock down Swich initiate route** (`apps/web/src/app/api/payment/swich/initiate/route.ts`): verify `tx.buyer_id === user.id` before generating a payment URL.
-- [ ] **Pass real buyer phone number** (`apps/web/src/app/chat/[id]/page.tsx`): replace hardcoded `msisdn: '03000000000'` with the buyer's actual phone number.
+- [x] **Fix Swich callback checksum bypass** (`apps/web/src/app/api/payment/swich/callback/route.ts`): require valid `checksum`, `transactionId`, and `amount` before running the fallback DB update (or rely strictly on the signed webhook).
+- [x] **Lock down Swich initiate route** (`apps/web/src/app/api/payment/swich/initiate/route.ts`): verify `tx.buyer_id === user.id` before generating a payment URL.
+- [x] **Pass real buyer phone number** (`apps/web/src/app/chat/[id]/page.tsx`): replace hardcoded `msisdn: '03000000000'` with the buyer's actual phone number.
 
 ## 2. Security & Auth
-- [ ] **Fix `getWalletBalance` IDOR** (`apps/web/src/app/actions/wallet.ts`): verify `auth.getUser()` and check `user.id === userId` before returning wallet balance/transactions.
-- [ ] **Lock down `/api/push/send`** (`apps/web/src/app/api/push/send/route.ts`): fail closed (`401`) when `INTERNAL_API_SECRET` is unset, or authenticate callers via Supabase session.
-- [ ] **Harden transaction state transitions** (`apps/web/src/app/actions/transaction.ts`):
+- [x] **Fix `getWalletBalance` IDOR** (`apps/web/src/app/actions/wallet.ts`): verify `auth.getUser()` and check `user.id === userId` before returning wallet balance/transactions.
+- [x] **Lock down `/api/push/send`** (`apps/web/src/app/api/push/send/route.ts`): fail closed (`401`) when `INTERNAL_API_SECRET` is unset, or authenticate callers via Supabase session.
+- [x] **Harden transaction state transitions** (`apps/web/src/app/actions/transaction.ts`):
   - Validate `amount > 0` in `createTransaction`.
   - Require `isBuyer` when transitioning to `completed`.
   - Trigger `creditSellerEarning` server-side inside `updateTransactionStatusSecure` when status becomes `received` (instead of from the browser in `chat/[id]/page.tsx`).

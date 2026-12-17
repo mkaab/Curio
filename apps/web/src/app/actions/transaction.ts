@@ -47,6 +47,7 @@ export async function updateTransactionStatusSecure(transactionId: number, newSt
     if (tx.status !== 'shipped' && tx.status !== 'received') throw new Error("Order must be shipped before you can open a dispute")
   }
   else if (newStatus === 'completed') {
+    if (!isBuyer) throw new Error("Only the buyer can complete the order")
     if (tx.status !== 'received') throw new Error("Order must be received before it can be completed")
   }
   else {
@@ -60,6 +61,16 @@ export async function updateTransactionStatusSecure(transactionId: number, newSt
     .eq('id', transactionId)
 
   if (updateError) throw new Error("Failed to update status")
+
+  // Credit seller wallet server-side when buyer confirms receipt on online orders
+  if (newStatus === 'received' && tx.payment_gateway !== 'cod') {
+    try {
+      const { creditSellerEarning } = await import('@/app/actions/wallet')
+      await creditSellerEarning(transactionId)
+    } catch (creditErr) {
+      console.error("Failed to credit seller earning server-side:", creditErr)
+    }
+  }
 
   return { success: true }
 }
@@ -105,6 +116,10 @@ export async function placeOrderCOD(transactionId: number) {
 }
 
 export async function createTransaction(conversationId: number, amount: number) {
+  if (!Number.isFinite(amount) || amount <= 0) {
+    throw new Error("Invalid offer amount")
+  }
+
   const userClient = await createClient()
   const { data: { user }, error: authError } = await userClient.auth.getUser()
   if (authError || !user) throw new Error("Unauthorized")
@@ -130,6 +145,7 @@ export async function createTransaction(conversationId: number, amount: number) 
     seller_id: conv.seller_id,
     agreed_amount: amount,
     platform_fee: 0, // Listing is free — no seller commission
+    buyer_protection_fee: pricing.buyerProtectionFee,
     seller_payout: pricing.sellerPayout,
     shipping_fee: pricing.shippingFee,
     status: 'pending',

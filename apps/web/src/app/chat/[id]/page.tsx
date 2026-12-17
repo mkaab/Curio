@@ -236,9 +236,9 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
           customerTransactionId: transaction.id.toString(),
           amount: transaction.agreed_amount,
           item: conversation.listing.title,
-          payeename: session.user.email?.split('@')[0] || 'User',
-          email: session.user.email || 'guest@curio.com',
-          msisdn: '03000000000'
+          payeename: shippingAddress?.fullName || session.user.email?.split('@')[0] || 'Customer',
+          email: session.user.email || 'guest@curiopk.com',
+          msisdn: (shippingAddress?.phone || '').replace(/\D/g, '') || '03000000000'
         })
       });
       const data = await res.json();
@@ -314,15 +314,6 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
   const handleBuyerReceive = async () => {
     await updateTransactionStatus('received', 'Order was received by the buyer.');
     await createNotification(supabase, transaction.seller_id, 'order_received', `The buyer has received ${conversation?.listing?.title}! Earnings will be transferred.`, `/chat/${conversationId}`);
-    
-    if (transaction.payment_gateway !== 'cod') {
-      try {
-        const { creditSellerEarning } = await import('@/app/actions/wallet');
-        await creditSellerEarning(transaction.id);
-      } catch (err) {
-        console.error("Failed to credit seller:", err);
-      }
-    }
   };
 
   const handleComplete = () => {

@@ -3,6 +3,7 @@ import crypto from 'crypto';
 import { createClient } from '@/lib/supabase/server';
 import { rateLimit } from '@/lib/rate-limit';
 import { calculatePricing } from '@/lib/pricing';
+import { logPaymentEvent } from '@/lib/payment-logger';
 
 export async function POST(request: Request) {
   try {
@@ -28,7 +29,7 @@ export async function POST(request: Request) {
     const secretKey = process.env.SWICH_SECRET_KEY;
     const swichBaseUrl = process.env.SWICH_BASE_URL || 'https://sandbox-payin-pwa.swichnow.com/';
     
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+    const appUrl = (process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000').replace(/\/$/, '');
     const successRedirectUrl = `${appUrl}/api/payment/swich/callback`;
 
     if (!clientId || !secretKey) {
@@ -39,7 +40,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Missing required payment parameters.' }, { status: 400 });
     }
 
-    // SECURITY FIX: Fetch amount and item from DB, do not trust client
+    // SECURITY FIX: Fetch amount, buyer, status, and item from DB — never trust client
     const { createClient: createSupabaseClient } = await import('@supabase/supabase-js');
     const supabaseAdmin = createSupabaseClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -48,7 +49,7 @@ export async function POST(request: Request) {
 
     const { data: tx, error: txErr } = await supabaseAdmin
       .from('transaction')
-      .select('agreed_amount, shipping_fee, listing:listing_id(title)')
+      .select('buyer_id, status, agreed_amount, shipping_fee, listing:listing_id(title)')
       .eq('id', customerTransactionId)
       .single();
 
@@ -56,10 +57,18 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Transaction not found.' }, { status: 404 });
     }
 
+    if (tx.buyer_id !== user.id) {
+      return NextResponse.json({ error: 'Forbidden: Only the buyer can initiate payment.' }, { status: 403 });
+    }
+
+    if (tx.status !== 'pending') {
+      return NextResponse.json({ error: `Order is already ${tx.status}.` }, { status: 400 });
+    }
+
     const pricing = calculatePricing(tx.agreed_amount, tx.shipping_fee || 250);
     const amount = pricing.totalBuyerPayment;
     
-    const item = Array.isArray(tx.listing) ? tx.listing[0].title : (tx.listing as any).title;
+    const item = Array.isArray(tx.listing) ? tx.listing[0].title : (tx.listing as { title: string }).title;
 
     // Sanitize item to remove special characters AND spaces as per Swich docs
     // to avoid URL encoding issues (+ vs %20) which their backend struggles with.
@@ -93,10 +102,35 @@ export async function POST(request: Request) {
 
 
 
+    // Record unique attempt ID on the transaction and log the initiation event
+    await supabaseAdmin
+      .from('transaction')
+      .update({
+        gateway_customer_tx_id: uniqueTransactionId,
+        buyer_protection_fee: pricing.buyerProtectionFee,
+      })
+      .eq('id', customerTransactionId)
+      .eq('status', 'pending');
+
+    await logPaymentEvent(supabaseAdmin, {
+      transactionId: Number(customerTransactionId),
+      eventType: 'initiate',
+      customerTxId: uniqueTransactionId,
+      status: 'pending',
+      amount,
+      payload: {
+        item: sanitizedItem,
+        agreedAmount: tx.agreed_amount,
+        shippingFee: pricing.shippingFee,
+        buyerProtectionFee: pricing.buyerProtectionFee,
+        swichHost: new URL(swichBaseUrl).host,
+      },
+    });
+
     return NextResponse.json({ 
       redirectUrl: redirectUrl
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Error initiating Swich payment:', error);
     return NextResponse.json({ error: 'Failed to initiate payment.' }, { status: 500 });
   }
