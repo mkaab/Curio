@@ -6,10 +6,12 @@ import { createClient } from "@/lib/supabase/client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Logo } from "@/components/Logo";
+import { useTranslation } from "@/lib/i18n/client";
 
 function SignupForm() {
   const router = useRouter();
   const supabase = createClient();
+  const { t } = useTranslation();
   
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -90,8 +92,8 @@ function SignupForm() {
 
         <Card className="border-none shadow-none md:shadow-2xl md:border md:border-surface-container/50 rounded-[24px]">
           <CardContent className="p-0 md:p-10">
-            <h1 className="text-2xl font-serif font-medium text-on-surface text-center mb-2">Create your account</h1>
-            <p className="text-sm text-surface-tint text-center mb-8 font-light tracking-wide">Join Curio to buy and sell curated fashion.</p>
+            <h1 className="text-2xl font-serif font-medium text-on-surface text-center mb-2">{t("auth.signupTitle")}</h1>
+            <p className="text-sm text-surface-tint text-center mb-8 font-light tracking-wide">{t("auth.signupSubtitle")}</p>
 
             <Button
               type="button"
@@ -108,18 +110,18 @@ function SignupForm() {
                 <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
                 <path fill="none" d="M0 0h48v48H0z"/>
               </svg>
-              Continue with Google
+              {t("auth.continueGoogle")}
             </Button>
 
             <div className="relative flex items-center py-5">
               <div className="flex-grow border-t border-surface-container"></div>
-              <span className="flex-shrink-0 mx-4 text-surface-tint text-sm">or register with email</span>
+              <span className="flex-shrink-0 mx-4 text-surface-tint text-sm">{t("auth.orRegisterEmail")}</span>
               <div className="flex-grow border-t border-surface-container"></div>
             </div>
 
             <form onSubmit={handleSignup} className="space-y-5">
               <Input
-                label="Full Name"
+                label={t("auth.fullName")}
                 type="text"
                 placeholder=""
                 value={fullName}
@@ -127,7 +129,7 @@ function SignupForm() {
                 required
               />
               <Input
-                label="Email Address"
+                label={t("auth.emailAddress")}
                 type="email"
                 placeholder=""
                 value={email}
@@ -135,7 +137,7 @@ function SignupForm() {
                 required
               />
               <Input
-                label="Password"
+                label={t("auth.password")}
                 type="password"
                 placeholder=""
                 value={password}
@@ -150,7 +152,7 @@ function SignupForm() {
                 className="w-full h-14 text-base font-bold shadow-lg shadow-primary/20"
                 disabled={loading}
               >
-                {loading ? "Creating Account..." : "Create Account"}
+                {loading ? t("auth.creatingAccount") : t("auth.createAccount")}
               </Button>
             </form>
 
@@ -165,15 +167,15 @@ function SignupForm() {
 
             <div className="mt-8 text-center">
                <p className="text-sm text-surface-tint">
-                 Already have an account?{' '}
+                 {t("auth.haveAccount")}{' '}
                  <Link href="/login" className="text-primary font-bold hover:underline">
-                   Log in
+                   {t("auth.logIn")}
                  </Link>
                </p>
             </div>
             
             <p className="mt-8 text-center text-xs text-surface-tint/60 px-6 leading-relaxed">
-              By joining, you agree to Curio&apos;s <Link href="/terms" className="underline hover:text-primary">Terms of Service</Link> and <Link href="/privacy" className="underline hover:text-primary">Privacy Policy</Link>.
+              {t("auth.byJoining")} <Link href="/terms" className="underline hover:text-primary">{t("auth.terms")}</Link> {t("auth.and")} <Link href="/privacy" className="underline hover:text-primary">{t("auth.privacy")}</Link>.
             </p>
           </CardContent>
         </Card>

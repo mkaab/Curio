@@ -9,6 +9,7 @@ import { CATEGORIES, getChildCategories } from "@curio/types";
 import { createClient } from "@/lib/supabase/client";
 import { buildItemPath } from "@/lib/listings";
 import { trackEvent } from "@/lib/analytics";
+import { useTranslation } from "@/lib/i18n/client";
 import Image from "next/image";
 import Link from "next/link";
 
@@ -107,6 +108,7 @@ function SellForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const editId = searchParams.get("edit");
+  const { t } = useTranslation();
   const supabase = createClient();
 
   const [userId, setUserId] = useState<string | null>(null);
@@ -367,7 +369,7 @@ function SellForm() {
         </div>
 
         <Link href="/">
-          <Button variant="outline" size="sm" className="font-bold text-surface-tint hover:text-on-surface border-none">Cancel</Button>
+          <Button variant="outline" size="sm" className="font-bold text-surface-tint hover:text-on-surface border-none">{t("sell.cancel")}</Button>
         </Link>
       </nav>
 
@@ -377,10 +379,10 @@ function SellForm() {
             <div className="h-20 w-20 bg-surface-dim rounded-full flex items-center justify-center mb-6">
               <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="text-primary"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg>
             </div>
-            <h2 className="text-3xl font-serif font-medium text-primary mb-4">Identity Verification Required</h2>
-            <p className="text-on-surface-variant text-base mb-8 max-w-md">To keep our community safe from scammers, we require all sellers to verify their identity before listing an item. It only takes a few seconds!</p>
+            <h2 className="text-3xl font-serif font-medium text-primary mb-4">{t("sell.verifyTitle")}</h2>
+            <p className="text-on-surface-variant text-base mb-8 max-w-md">{t("sell.verifyDesc")}</p>
             <Link href="/profile?tab=settings">
-              <Button className="w-full font-bold bg-primary hover:bg-primary-container text-on-primary h-12 text-lg rounded shadow-xl">Verify Identity in Settings</Button>
+              <Button className="w-full font-bold bg-primary hover:bg-primary-container text-on-primary h-12 text-lg rounded shadow-xl">{t("sell.verifyCta")}</Button>
             </Link>
           </div>
         ) : (
@@ -388,8 +390,8 @@ function SellForm() {
             {step === 1 && (
           <div className="space-y-6 animate-slide-in">
             <div>
-              <h1 className="text-3xl font-serif font-medium text-on-surface tracking-tight mb-2">Upload Photos</h1>
-              <p className="text-surface-tint text-base">Add up to 10 photos of your item. Make sure they are clear and well lit.</p>
+              <h1 className="text-3xl font-serif font-medium text-on-surface tracking-tight mb-2">{t("sell.uploadPhotos")}</h1>
+              <p className="text-surface-tint text-base">{t("sell.uploadPhotosDesc")}</p>
             </div>
             
             {photos.length > 0 && (
@@ -405,7 +407,7 @@ function SellForm() {
                       ✕
                     </button>
                     {index === 0 && (
-                      <span className="absolute bottom-2 left-2 bg-primary text-on-primary text-[10px] uppercase font-bold px-2 py-1 rounded-md shadow-lg backdrop-blur-md z-10">Cover</span>
+                      <span className="absolute bottom-2 left-2 bg-primary text-on-primary text-[10px] uppercase font-bold px-2 py-1 rounded-md shadow-lg backdrop-blur-md z-10">{t("sell.cover")}</span>
                     )}
                   </div>
                 ))}
@@ -438,13 +440,13 @@ function SellForm() {
                     className="aspect-[3/4] border-2 border-dashed border-surface-container rounded-2xl flex flex-col items-center justify-center text-surface-tint hover:border-primary/60 hover:text-primary transition-all bg-surface-container/10 cursor-pointer"
                   >
                     {uploadingPhoto ? (
-                      <span className="text-xs font-bold animate-pulse">Uploading...</span>
+                      <span className="text-xs font-bold animate-pulse">{t("sell.uploading")}</span>
                     ) : (
                       <>
                         <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center mb-2">
                           <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="text-primary"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
                         </div>
-                        <span className="text-xs font-bold uppercase tracking-wider">Take Photo</span>
+                        <span className="text-xs font-bold uppercase tracking-wider">{t("sell.takePhoto")}</span>
                       </>
                     )}
                   </button>
@@ -455,13 +457,13 @@ function SellForm() {
                     className="aspect-[3/4] border-2 border-dashed border-surface-container rounded-2xl flex flex-col items-center justify-center text-surface-tint hover:border-primary/60 hover:text-primary transition-all bg-surface-container/10 cursor-pointer"
                   >
                     {uploadingPhoto ? (
-                      <span className="text-xs font-bold animate-pulse">Uploading...</span>
+                      <span className="text-xs font-bold animate-pulse">{t("sell.uploading")}</span>
                     ) : (
                       <>
                         <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center mb-2">
                           <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="text-primary"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
                         </div>
-                        <span className="text-xs font-bold uppercase tracking-wider">Add Photo</span>
+                        <span className="text-xs font-bold uppercase tracking-wider">{t("sell.addPhoto")}</span>
                       </>
                     )}
                   </button>
@@ -474,29 +476,29 @@ function SellForm() {
         {step === 2 && (
           <div className="space-y-6 animate-slide-in">
             <div>
-              <h1 className="text-3xl font-serif font-medium text-on-surface tracking-tight mb-2">Item Details</h1>
-              <p className="text-surface-tint text-base">Tell buyers about your item and its condition.</p>
+              <h1 className="text-3xl font-serif font-medium text-on-surface tracking-tight mb-2">{t("sell.itemDetails")}</h1>
+              <p className="text-surface-tint text-base">{t("sell.itemDetailsDesc")}</p>
             </div>
             
             <div className="space-y-6">
               <Input
-                label="Listing Title"
-                placeholder="e.g., Vintage Silk Maxi Dress"
+                label={t("sell.listingTitle")}
+                placeholder={t("sell.listingTitlePlaceholder")}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
               />
               <div className="relative">
-                <label className="block text-sm font-bold text-on-surface mb-2">Description</label>
+                <label className="block text-sm font-bold text-on-surface mb-2">{t("sell.description")}</label>
                 <textarea
                   className="w-full min-h-[120px] p-4 text-base text-on-surface bg-white border border-surface-container rounded-2xl outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all resize-y"
-                  placeholder="Describe the item, any flaws, and how it fits..."
+                  placeholder={t("sell.descriptionPlaceholder")}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                 />
               </div>
               
               <div className="pt-4">
-                <label className="block text-sm font-bold text-on-surface mb-3">Condition</label>
+                <label className="block text-sm font-bold text-on-surface mb-3">{t("sell.condition")}</label>
                 <div className="space-y-3">
                   {CONDITIONS.map((cond) => (
                     <button
@@ -517,7 +519,7 @@ function SellForm() {
               </div>
 
               <div className="pt-4 border-t border-surface-container/60">
-                <label className="block text-sm font-bold text-on-surface mb-3">Category</label>
+                <label className="block text-sm font-bold text-on-surface mb-3">{t("sell.category")}</label>
                 
                 {/* Category Picker Breadcrumbs */}
                 {(lvl1 || lvl2 || lvl3) && (
@@ -602,7 +604,7 @@ function SellForm() {
                 {lvl3 && (
                   <div className="flex items-center justify-between p-4 bg-primary/5 border-2 border-primary/20 rounded-2xl animate-slide-in">
                     <div>
-                      <p className="text-[10px] font-bold text-surface-tint/80 uppercase tracking-wider mb-0.5">Selected Category</p>
+                      <p className="text-[10px] font-bold text-surface-tint/80 uppercase tracking-wider mb-0.5">{t("sell.selectedCategory")}</p>
                       <p className="text-sm font-extrabold text-on-surface">
                         {CATEGORIES.find(c => c.id === lvl1)?.name} &gt; {CATEGORIES.find(c => c.id === lvl2)?.name} &gt; {CATEGORIES.find(c => c.id === lvl3)?.name}
                       </p>
@@ -612,7 +614,7 @@ function SellForm() {
                       onClick={() => { setLvl1(""); setLvl2(""); setLvl3(""); }}
                       className="px-3.5 py-1.5 border-2 border-surface-container hover:border-on-surface text-xs font-bold bg-white text-on-surface rounded-xl cursor-pointer transition-all duration-300 active:scale-95"
                     >
-                      Change
+                      {t("sell.change")}
                     </button>
                   </div>
                 )}
@@ -620,21 +622,21 @@ function SellForm() {
 
               <div className="pt-2 grid grid-cols-2 gap-4">
                 <Select
-                  label="Size"
+                  label={t("sell.size")}
                   value={size}
                   onChange={(e) => setSize(e.target.value)}
                   options={SIZES}
                 />
                 <Select
-                  label="Color"
+                  label={t("sell.color")}
                   value={color}
                   onChange={(e) => setColor(e.target.value)}
                   options={COLORS}
                 />
                 <div className="col-span-2">
                   <Input
-                    label="Brand"
-                    placeholder="e.g., Khaadi"
+                    label={t("sell.brand")}
+                    placeholder={t("sell.brandPlaceholder")}
                     value={brand}
                     onChange={(e) => setBrand(e.target.value)}
                   />
@@ -647,8 +649,8 @@ function SellForm() {
         {step === 3 && (
           <div className="space-y-6 animate-slide-in">
             <div>
-              <h1 className="text-3xl font-serif font-medium text-on-surface tracking-tight mb-2">Set your price</h1>
-              <p className="text-surface-tint text-base">You keep 100% of what you earn on Curio.</p>
+              <h1 className="text-3xl font-serif font-medium text-on-surface tracking-tight mb-2">{t("sell.setPrice")}</h1>
+              <p className="text-surface-tint text-base">{t("sell.setPriceDesc")}</p>
             </div>
             
             <div className="relative group pt-4">
@@ -674,7 +676,7 @@ function SellForm() {
         <div className="fixed bottom-0 left-0 right-0 bg-white/90 backdrop-blur-xl border-t border-surface-container p-4 px-6 md:p-6 flex items-center justify-between z-50 md:bg-transparent md:border-none md:max-w-xl md:mx-auto md:w-full md:pb-10">
           <div className="flex-1">
             {step > 1 ? (
-               <Button variant="outline" size="lg" onClick={prevStep} className="h-14 font-bold border-2 border-surface-container rounded-2xl w-32 bg-white">Back</Button>
+               <Button variant="outline" size="lg" onClick={prevStep} className="h-14 font-bold border-2 border-surface-container rounded-2xl w-32 bg-white">{t("sell.back")}</Button>
             ) : (
                <div />
             )}
@@ -684,10 +686,10 @@ function SellForm() {
             {message && <span className="absolute -top-12 right-6 px-4 py-2 bg-primary text-on-primary text-xs font-bold rounded-lg shadow-lg animate-fade-in">{message}</span>}
             
             {step < 3 ? (
-              <Button variant="primary" size="lg" onClick={nextStep} className="h-14 font-bold text-lg rounded-2xl w-40 shadow-xl shadow-primary/20">Next</Button>
+              <Button variant="primary" size="lg" onClick={nextStep} className="h-14 font-bold text-lg rounded-2xl w-40 shadow-xl shadow-primary/20">{t("sell.next")}</Button>
             ) : (
               <Button variant="primary" size="lg" onClick={handleSubmit} disabled={loading} className="h-14 font-bold text-lg rounded-2xl w-48 shadow-xl shadow-primary/20">
-                {editId ? (loading ? "Saving..." : "Save Changes") : (loading ? "Publishing..." : "Publish Item")}
+                {editId ? (loading ? t("sell.saving") : t("sell.saveChanges")) : (loading ? t("sell.publishing") : t("sell.publishItem"))}
               </Button>
             )}
           </div>
@@ -699,8 +701,8 @@ function SellForm() {
         <div className="fixed inset-0 z-[100] bg-primary/40 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-[32px] w-full max-w-md p-8 shadow-2xl relative animate-slide-in">
             <button onClick={() => setShowGuidelines(false)} className="absolute top-6 right-6 text-primary/50 hover:text-primary font-bold text-xl leading-none">✕</button>
-            <h3 className="text-2xl font-serif font-medium text-primary mb-2">Before you upload</h3>
-            <p className="text-primary/70 text-sm mb-6 font-medium">Great photos sell 3x faster. Follow these rules.</p>
+            <h3 className="text-2xl font-serif font-medium text-primary mb-2">{t("sell.guidelinesTitle")}</h3>
+            <p className="text-primary/70 text-sm mb-6 font-medium">{t("sell.guidelinesSub")}</p>
             
             <div className="space-y-4 mb-8">
               <div className="flex items-start">
@@ -724,7 +726,7 @@ function SellForm() {
                 onChange={(e) => setGuidelinesCheckbox(e.target.checked)} 
                 className="mt-0.5 w-5 h-5 rounded border-surface-container text-primary focus:ring-primary" 
               />
-              <span className="text-sm font-bold text-primary leading-tight">I promise to upload high-quality, honest photos.</span>
+              <span className="text-sm font-bold text-primary leading-tight">{t("sell.guidelinesPromise")}</span>
             </label>
 
             <Button 
@@ -733,7 +735,7 @@ function SellForm() {
               disabled={!guidelinesCheckbox} 
               className="w-full h-12 text-base rounded-xl font-bold"
             >
-              Continue to Upload
+              {t("sell.continueUpload")}
             </Button>
           </div>
         </div>

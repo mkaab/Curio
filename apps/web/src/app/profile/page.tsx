@@ -7,6 +7,7 @@ import { ProductCard } from "@curio/ui";
 import { Button } from "@heroui/react";
 import { Header } from "@/components/Header";
 import { CurioLoader } from "@/components/CurioLoader";
+import { useTranslation } from "@/lib/i18n/client";
 import { WalletTab } from "@/components/WalletTab";
 import { OrdersTab } from "@/components/profile/OrdersTab";
 import { SettingsTab } from "@/components/profile/SettingsTab";
@@ -64,6 +65,7 @@ interface ProfileOrder {
 export default function ProfilePage() {
   const router = useRouter();
   const supabase = createClient();
+  const { t } = useTranslation();
   
   // Read ?tab= from URL lazily on first client render
   const [activeTab, setActiveTab] = useState<Tab>(() => {
@@ -196,16 +198,16 @@ export default function ProfilePage() {
   };
 
   if (loading) {
-    return <CurioLoader label="Loading profile..." />;
+    return <CurioLoader label={t("profile.loading")} />;
   }
 
   const tabs: { id: Tab; label: string }[] = [
-    { id: "listings", label: "My Listings" },
-    { id: "orders", label: "Orders" },
-    { id: "favorites", label: "Favorites" },
-    { id: "chats", label: "Chats" },
-    { id: "wallet", label: "Wallet" },
-    { id: "settings", label: "Settings" },
+    { id: "listings", label: t("profile.tabListings") },
+    { id: "orders", label: t("profile.tabOrders") },
+    { id: "favorites", label: t("profile.tabFavorites") },
+    { id: "chats", label: t("profile.tabChats") },
+    { id: "wallet", label: t("profile.tabWallet") },
+    { id: "settings", label: t("profile.tabSettings") },
   ];
   return (
     <main className="min-h-screen bg-surface font-sans pb-24 md:pb-12">
@@ -238,7 +240,7 @@ export default function ProfilePage() {
                 </div>
                 <p className="text-sm font-medium text-surface-tint mt-1 flex items-center gap-2">
                   <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
-                  Verified Member
+                  {t("profile.verifiedMember")}
                 </p>
               </div>
             </div>
@@ -246,7 +248,7 @@ export default function ProfilePage() {
             {profile?.is_admin && (
               <Link href="/admin">
                 <Button className="font-bold bg-primary text-on-primary hover:bg-primary-container h-10 px-6 rounded-lg shadow-sm border-none">
-                  Admin Dashboard
+                  {t("profile.adminDashboard")}
                 </Button>
               </Link>
             )}
@@ -276,9 +278,9 @@ export default function ProfilePage() {
         {activeTab === "listings" && (
           <div className="animate-slide-in">
             <div className="flex items-center justify-between mb-6">
-              <h2 className="text-xl font-serif font-medium text-primary">My Listings</h2>
+              <h2 className="text-xl font-serif font-medium text-primary">{t("profile.tabListings")}</h2>
               <Link href="/sell">
-                <Button variant="outline" size="sm" className="border border-surface-container font-bold rounded">Add New</Button>
+                <Button variant="outline" size="sm" className="border border-surface-container font-bold rounded">{t("profile.addNew")}</Button>
               </Link>
             </div>
             
@@ -287,10 +289,10 @@ export default function ProfilePage() {
                 <div className="h-16 w-16 bg-surface-dim rounded-full flex items-center justify-center mb-4">
                   <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="text-on-surface-variant"><path d="M21 8v13H3V8"/><path d="M1 3h22v5H1z"/><path d="M10 12h4"/></svg>
                 </div>
-                <h3 className="text-xl font-serif font-medium text-primary mb-2">No listings yet</h3>
-                <p className="text-on-surface-variant mb-6 max-w-sm">Start selling your preloved items to clear out your closet and earn money.</p>
+                <h3 className="text-xl font-serif font-medium text-primary mb-2">{t("profile.noListings")}</h3>
+                <p className="text-on-surface-variant mb-6 max-w-sm">{t("profile.noListingsDesc")}</p>
                 <Link href="/sell">
-                  <Button className="font-bold bg-primary hover:bg-primary-container text-on-primary rounded">Sell an Item</Button>
+                  <Button className="font-bold bg-primary hover:bg-primary-container text-on-primary rounded">{t("profile.sellItem")}</Button>
                 </Link>
               </div>
             ) : (
@@ -310,7 +312,7 @@ export default function ProfilePage() {
                         href={`/sell?edit=${item.id}`}
                         className="text-center py-1.5 text-xs font-semibold border border-surface-container rounded-lg text-on-surface hover:border-primary hover:text-primary transition-colors"
                       >
-                        Edit
+                        {t("profile.edit")}
                       </Link>
                       <button
                         type="button"
@@ -330,7 +332,7 @@ export default function ProfilePage() {
                         }}
                         className="py-1.5 text-xs font-semibold border border-red-200 rounded-lg text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
                       >
-                        Delete
+                        {t("profile.delete")}
                       </button>
                     </div>
                   </div>

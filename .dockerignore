@@ -1,0 +1,25 @@
+# Dependencies & build caches
+node_modules
+apps/*/node_modules
+packages/*/node_modules
+.next
+apps/web/.next
+.turbo
+*.tsbuildinfo
+
+# Git & local tooling
+.git
+.gitignore
+.vscode
+.agents
+.env
+.env.*
+
+# Non-runtime docs, media, migrations, and dashboards
+docs
+design
+grafana
+graphify-out
+supabase
+brag-output-*
+*.md
