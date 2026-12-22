@@ -8,6 +8,7 @@ import { Button, Input, Select } from "@curio/ui";
 import { CATEGORIES, getChildCategories } from "@curio/types";
 import { createClient } from "@/lib/supabase/client";
 import { buildItemPath } from "@/lib/listings";
+import { trackEvent } from "@/lib/analytics";
 import Image from "next/image";
 import Link from "next/link";
 
@@ -45,7 +46,7 @@ const COLORS = [
   { label: "Multi / Patterned", value: "Multi" },
 ];
 
-const compressImageToBlob = (file: File): Promise<Blob> => {
+const compressImageToBlob = (file: File): Promise<{ blob: Blob; ext: string; contentType: string }> => {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error("Failed to read file"));
@@ -54,8 +55,8 @@ const compressImageToBlob = (file: File): Promise<Blob> => {
       img.onerror = () => reject(new Error("Failed to load image"));
       img.onload = () => {
         const canvas = document.createElement("canvas");
-        const MAX_WIDTH = 1200;
-        const MAX_HEIGHT = 1200;
+        const MAX_WIDTH = 1080;
+        const MAX_HEIGHT = 1080;
         let width = img.width;
         let height = img.height;
 
@@ -76,13 +77,24 @@ const compressImageToBlob = (file: File): Promise<Blob> => {
         const ctx = canvas.getContext("2d");
         ctx?.drawImage(img, 0, 0, width, height);
 
+        // Prefer WebP (~40% smaller than JPEG at identical quality), fallback to JPEG if unsupported
         canvas.toBlob(
-          (blob) => {
-            if (blob) resolve(blob);
-            else reject(new Error("Image compression failed"));
+          (webpBlob) => {
+            if (webpBlob && webpBlob.type === "image/webp") {
+              resolve({ blob: webpBlob, ext: "webp", contentType: "image/webp" });
+            } else {
+              canvas.toBlob(
+                (jpegBlob) => {
+                  if (jpegBlob) resolve({ blob: jpegBlob, ext: "jpg", contentType: "image/jpeg" });
+                  else reject(new Error("Image compression failed"));
+                },
+                "image/jpeg",
+                0.8
+              );
+            }
           },
-          "image/jpeg",
-          0.82
+          "image/webp",
+          0.78
         );
       };
       img.src = event.target?.result as string;
@@ -212,14 +224,14 @@ function SellForm() {
       if (photos.length + newPhotos.length >= 10) break;
       const file = files[i];
       try {
-        const blob = await compressImageToBlob(file);
-        const fileName = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}.jpg`;
+        const { blob, ext, contentType } = await compressImageToBlob(file);
+        const fileName = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}.${ext}`;
         const filePath = `${userId}/${fileName}`;
 
         const { error: uploadError } = await supabase.storage
           .from("listing-images")
           .upload(filePath, blob, {
-            contentType: "image/jpeg",
+            contentType,
             cacheControl: "31536000",
             upsert: false,
           });
@@ -263,7 +275,9 @@ function SellForm() {
       return;
     }
     setMessage("");
-    setStep(s => Math.min(s + 1, 3));
+    const next = Math.min(step + 1, 3);
+    trackEvent("sell_step", { metadata: { step: next, edit: Boolean(editId) } });
+    setStep(next);
   };
 
   const prevStep = () => setStep(s => Math.max(s - 1, 1));

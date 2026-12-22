@@ -4,17 +4,48 @@ import { useState, useEffect } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
 import { Header } from "@/components/Header";
-import { markWithdrawalCompleted, rejectWithdrawal, resolveDispute, checkIsAdmin } from "@/app/actions/admin";
+import { CurioLoader } from "@/components/CurioLoader";
+import {
+  markWithdrawalCompleted,
+  rejectWithdrawal,
+  resolveDispute,
+  checkIsAdmin,
+  getPendingListings,
+  approveListing,
+  rejectListing,
+} from "@/app/actions/admin";
+import { parseListingImages, buildItemPath } from "@/lib/listings";
 import { Button } from "@heroui/react";
+import Link from "next/link";
+import Image from "next/image";
 
-type Tab = "payouts" | "disputes";
+type Tab = "listings" | "payouts" | "disputes";
+
+interface PendingListing {
+  id: number;
+  title: string;
+  description?: string | null;
+  price: number;
+  brand?: string | null;
+  size?: string | null;
+  color?: string | null;
+  condition?: string | null;
+  department?: string | null;
+  subcategory?: string | null;
+  category?: string | null;
+  images: unknown;
+  created_at: string;
+  seller_id: string;
+  seller?: { name?: string; email?: string } | { name?: string; email?: string }[] | null;
+}
 
 export default function AdminDashboardPage() {
   const router = useRouter();
   const supabase = createClient();
-  const [activeTab, setActiveTab] = useState<Tab>("payouts");
+  const [activeTab, setActiveTab] = useState<Tab>("listings");
   const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
 
+  const [pendingListings, setPendingListings] = useState<PendingListing[]>([]);
   const [withdrawals, setWithdrawals] = useState<any[]>([]);
   const [disputes, setDisputes] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -78,6 +109,14 @@ export default function AdminDashboardPage() {
         .order("created_at", { ascending: true });
 
       if (!dError && dData) setDisputes(dData);
+
+      // Fetch pending listings for moderation
+      try {
+        const lData = await getPendingListings();
+        setPendingListings(lData);
+      } catch (err) {
+        console.error("Failed to fetch pending listings:", err);
+      }
       
       setLoading(false);
     }
@@ -85,12 +124,38 @@ export default function AdminDashboardPage() {
   }, [router, supabase]);
 
   if (isAdmin === null || loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-surface-dim">
-         <div className="h-10 w-10 border-4 border-primary/20 border-t-primary rounded-full animate-spin"></div>
-      </div>
-    );
+    return <CurioLoader label="Loading admin..." />;
   }
+
+  const handleApproveListing = async (id: number) => {
+    setActionLoading(`approve-listing-${id}`);
+    try {
+      await approveListing(id);
+      setPendingListings(prev => prev.filter(item => item.id !== id));
+    } catch (e: unknown) {
+      alert(e instanceof Error ? e.message : "Failed to approve listing");
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleRejectListing = async (id: number) => {
+    const reason = prompt(
+      "Enter reason for removing this listing (sent to seller):",
+      "Counterfeit / unclear photos / violates listing guidelines"
+    );
+    if (reason === null) return;
+
+    setActionLoading(`reject-listing-${id}`);
+    try {
+      await rejectListing(id, reason);
+      setPendingListings(prev => prev.filter(item => item.id !== id));
+    } catch (e: unknown) {
+      alert(e instanceof Error ? e.message : "Failed to reject listing");
+    } finally {
+      setActionLoading(null);
+    }
+  };
 
   const handleMarkTransferred = async (id: string) => {
     setActionLoading(`transfer-${id}`);
@@ -147,24 +212,123 @@ export default function AdminDashboardPage() {
       <div className="max-w-7xl mx-auto px-4 md:px-10 pt-10">
         <div className="mb-8">
           <h1 className="text-3xl font-serif font-extrabold text-primary">Admin Command Center</h1>
-          <p className="text-surface-tint mt-2">Manage pending payouts and resolve user disputes.</p>
+          <p className="text-surface-tint mt-2">Review new listings, manage pending payouts, and resolve user disputes.</p>
         </div>
 
         {/* Tabs */}
-        <div className="flex items-center space-x-2 border-b border-surface-container mb-8">
+        <div className="flex items-center space-x-2 border-b border-surface-container mb-8 overflow-x-auto">
+          <button 
+            onClick={() => setActiveTab("listings")}
+            className={`px-6 py-3 text-sm font-bold border-b-2 transition-colors whitespace-nowrap cursor-pointer ${activeTab === "listings" ? "border-primary text-primary" : "border-transparent text-surface-tint hover:text-on-surface hover:border-surface-container"}`}
+          >
+            Listing Approvals ({pendingListings.length})
+          </button>
           <button 
             onClick={() => setActiveTab("payouts")}
-            className={`px-6 py-3 text-sm font-bold border-b-2 transition-colors ${activeTab === "payouts" ? "border-primary text-primary" : "border-transparent text-surface-tint hover:text-on-surface hover:border-surface-container"}`}
+            className={`px-6 py-3 text-sm font-bold border-b-2 transition-colors whitespace-nowrap cursor-pointer ${activeTab === "payouts" ? "border-primary text-primary" : "border-transparent text-surface-tint hover:text-on-surface hover:border-surface-container"}`}
           >
             Pending Payouts ({withdrawals.length})
           </button>
           <button 
             onClick={() => setActiveTab("disputes")}
-            className={`px-6 py-3 text-sm font-bold border-b-2 transition-colors ${activeTab === "disputes" ? "border-primary text-primary" : "border-transparent text-surface-tint hover:text-on-surface hover:border-surface-container"}`}
+            className={`px-6 py-3 text-sm font-bold border-b-2 transition-colors whitespace-nowrap cursor-pointer ${activeTab === "disputes" ? "border-primary text-primary" : "border-transparent text-surface-tint hover:text-on-surface hover:border-surface-container"}`}
           >
             Open Disputes ({disputes.length})
           </button>
         </div>
+
+        {/* LISTING APPROVALS TAB */}
+        {activeTab === "listings" && (
+          <div className="bg-surface-bright border border-surface-container rounded-2xl overflow-hidden shadow-sm animate-slide-in">
+            <div className="p-6 border-b border-surface-container bg-surface-dim/30 flex items-center justify-between">
+              <div>
+                <h2 className="text-xl font-bold text-on-surface">Listing Moderation Queue</h2>
+                <p className="text-xs text-surface-tint mt-1">New listings are live immediately. Approve clean items or remove counterfeits/low-quality listings.</p>
+              </div>
+            </div>
+
+            {pendingListings.length === 0 ? (
+              <div className="p-16 text-center">
+                <div className="h-16 w-16 bg-surface-dim rounded-full flex items-center justify-center mx-auto mb-4">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="text-brand-green"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                </div>
+                <h3 className="text-lg font-bold text-on-surface mb-1">All Caught Up!</h3>
+                <p className="text-surface-tint text-sm">No listings are waiting for moderation review.</p>
+              </div>
+            ) : (
+              <div className="p-6 grid grid-cols-1 gap-6">
+                {pendingListings.map((item) => {
+                  const photos = parseListingImages(item.images);
+                  const seller = Array.isArray(item.seller) ? item.seller[0] : item.seller;
+
+                  return (
+                    <div key={item.id} className="border border-surface-container bg-white rounded-xl p-5 flex flex-col gap-4">
+                      <div className="flex flex-wrap items-start justify-between gap-4">
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2 mb-1">
+                            <span className="bg-amber-100 text-amber-800 text-[10px] font-bold uppercase px-2 py-0.5 rounded">Pending Review</span>
+                            <span className="text-xs text-surface-tint">#{item.id} • {new Date(item.created_at).toLocaleString()}</span>
+                          </div>
+                          <Link href={buildItemPath(item.id, item.title)} target="_blank" className="text-lg font-bold text-primary hover:underline">
+                            {item.title}
+                          </Link>
+                          <p className="text-sm text-surface-tint mt-1">
+                            <strong className="text-on-surface">Rs {Number(item.price).toLocaleString()}</strong> • {item.brand || "Unbranded"} • Size {item.size || "OS"} • {item.condition}
+                            {item.color ? ` • ${item.color}` : ""}
+                          </p>
+                          <p className="text-xs text-surface-tint mt-0.5">
+                            {item.department} &gt; {item.subcategory} &gt; {item.category}
+                          </p>
+                        </div>
+
+                        <div className="flex gap-2 shrink-0">
+                          <Button
+                            onPress={() => handleApproveListing(item.id)}
+                            isDisabled={!!actionLoading}
+                            className="font-bold text-xs bg-brand-green hover:bg-green-600 text-white shadow-sm border-none px-5"
+                          >
+                            {actionLoading === `approve-listing-${item.id}` ? "Approving..." : "Approve"}
+                          </Button>
+                          <Button
+                            onPress={() => handleRejectListing(item.id)}
+                            isDisabled={!!actionLoading}
+                            variant="outline"
+                            className="font-bold text-xs bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 shadow-sm px-5"
+                          >
+                            {actionLoading === `reject-listing-${item.id}` ? "Removing..." : "Reject & Remove"}
+                          </Button>
+                        </div>
+                      </div>
+
+                      {/* Photos strip — click any photo to open full-size */}
+                      <div className="flex gap-3 overflow-x-auto pb-1">
+                        {photos.map((url, idx) => (
+                          <a
+                            key={idx}
+                            href={url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="relative h-28 w-24 rounded-lg overflow-hidden border border-surface-container shrink-0 bg-surface-dim hover:opacity-90 transition-opacity"
+                          >
+                            <Image src={url} alt={`${item.title} ${idx + 1}`} fill unoptimized={url.startsWith("data:")} className="object-cover" />
+                          </a>
+                        ))}
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-4 pt-3 border-t border-surface-container/60 text-xs text-surface-tint">
+                        <p className="max-w-2xl text-on-surface-variant line-clamp-2">{item.description}</p>
+                        <div className="shrink-0 text-right">
+                          <p className="font-bold text-on-surface">{seller?.name || "Seller"}</p>
+                          <p>{seller?.email || item.seller_id}</p>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* PAYOUTS TAB */}
         {activeTab === "payouts" && (

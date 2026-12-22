@@ -11,6 +11,7 @@ import { ProductCard } from "@curio/ui";
 import { useRouter } from "next/navigation";
 import { calculatePricing } from "@/lib/pricing";
 import { extractListingId } from "@/lib/listings";
+import { trackEvent } from "@/lib/analytics";
 import { useTranslation } from "@/lib/i18n/client";
 
 function timeAgo(dateStr: string | null) {
@@ -289,6 +290,10 @@ export default function ListingPage({ params }: { params: Promise<{ id: string }
 
   const handleInitiateChat = async (action: 'buy' | 'offer' | 'message') => {
     if (!item) return;
+    trackEvent(
+      action === 'buy' ? 'buy_click' : action === 'offer' ? 'offer_click' : 'message_click',
+      { listingId: id, metadata: { price: item.price } }
+    );
     setIsProcessing(true);
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) {

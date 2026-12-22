@@ -180,3 +180,109 @@ export async function resolveDispute(disputeId: number, decision: 'refund_buyer'
   revalidatePath('/admin');
   return { success: true };
 }
+
+export async function getPendingListings() {
+  const isAdmin = await checkIsAdmin();
+  if (!isAdmin) throw new Error("Unauthorized: Admin access required");
+
+  const adminClient = await createAdminClient();
+  const { data, error } = await adminClient
+    .from('listing')
+    .select('id, title, description, price, brand, size, color, condition, department, subcategory, category, images, status, moderation_status, created_at, seller_id, seller:user!seller_id(name, email, verification_status)')
+    .eq('moderation_status', 'pending')
+    .eq('status', 'active')
+    .order('created_at', { ascending: true })
+    .limit(100);
+
+  if (error) {
+    // Fallback if foreign key alias differs
+    const fallback = await adminClient
+      .from('listing')
+      .select('id, title, description, price, brand, size, color, condition, department, subcategory, category, images, status, moderation_status, created_at, seller_id')
+      .eq('moderation_status', 'pending')
+      .eq('status', 'active')
+      .order('created_at', { ascending: true })
+      .limit(100);
+    if (fallback.error) throw new Error(`Failed to fetch listings: ${fallback.error.message}`);
+    return fallback.data || [];
+  }
+
+  return data || [];
+}
+
+export async function approveListing(listingId: number) {
+  const isAdmin = await checkIsAdmin();
+  if (!isAdmin) throw new Error("Unauthorized: Admin access required");
+
+  const adminClient = await createAdminClient();
+  const { data: item, error: fetchError } = await adminClient
+    .from('listing')
+    .select('id, title, seller_id')
+    .eq('id', listingId)
+    .single();
+
+  if (fetchError || !item) throw new Error("Listing not found");
+
+  const { error: updateError } = await adminClient
+    .from('listing')
+    .update({ moderation_status: 'approved', status: 'active' })
+    .eq('id', listingId);
+
+  if (updateError) throw new Error(`Failed to approve listing: ${updateError.message}`);
+
+  await adminClient.from('notification').insert({
+    user_id: item.seller_id,
+    type: 'listing_approved',
+    message: `Your listing "${item.title}" has been approved by Curio moderation.`,
+    link: `/item/${item.id}`,
+    is_read: false,
+    created_at: new Date().toISOString()
+  });
+
+  revalidatePath('/admin');
+  revalidatePath('/');
+  return { success: true };
+}
+
+export async function rejectListing(listingId: number, reason: string = 'Does not meet Curio quality or authenticity guidelines') {
+  const isAdmin = await checkIsAdmin();
+  if (!isAdmin) throw new Error("Unauthorized: Admin access required");
+
+  const adminClient = await createAdminClient();
+  const { data: item, error: fetchError } = await adminClient
+    .from('listing')
+    .select('id, title, seller_id')
+    .eq('id', listingId)
+    .single();
+
+  if (fetchError || !item) throw new Error("Listing not found");
+
+  let { error: updateError } = await adminClient
+    .from('listing')
+    .update({ moderation_status: 'rejected', status: 'removed' })
+    .eq('id', listingId);
+
+  if (updateError) {
+    // Fallback if listing.status enum uses 'deleted' or only allows moderation_status update
+    const fallback = await adminClient
+      .from('listing')
+      .update({ moderation_status: 'rejected' })
+      .eq('id', listingId);
+    updateError = fallback.error;
+  }
+
+  if (updateError) throw new Error(`Failed to reject listing: ${updateError.message}`);
+
+  await adminClient.from('notification').insert({
+    user_id: item.seller_id,
+    type: 'listing_rejected',
+    message: `Your listing "${item.title}" was removed by moderation: ${reason}`,
+    link: '/profile?tab=listings',
+    is_read: false,
+    created_at: new Date().toISOString()
+  });
+
+  revalidatePath('/admin');
+  revalidatePath('/');
+  return { success: true };
+}

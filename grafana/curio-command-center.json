@@ -1,0 +1,178 @@
+{
+  "__inputs": [
+    {
+      "name": "DS_SUPABASE",
+      "label": "Supabase PostgreSQL",
+      "description": "Read-only PostgreSQL datasource connected as grafana_reader",
+      "type": "datasource",
+      "pluginId": "grafana-postgresql-datasource",
+      "pluginName": "PostgreSQL"
+    }
+  ],
+  "title": "Curio — Marketplace Command Center",
+  "uid": "curio-command-center",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "time": { "from": "now-7d", "to": "now" },
+  "timezone": "Asia/Karachi",
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Unique Visitors",
+      "gridPos": { "h": 4, "w": 4, "x": 0, "y": 0 },
+      "datasource": { "type": "grafana-postgresql-datasource", "uid": "${DS_SUPABASE}" },
+      "targets": [
+        {
+          "rawSql": "SELECT COUNT(DISTINCT session_id) AS value FROM public.analytics_event WHERE $__timeFilter(created_at);",
+          "format": "table"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Total Users (Verified)",
+      "gridPos": { "h": 4, "w": 4, "x": 4, "y": 0 },
+      "datasource": { "type": "grafana-postgresql-datasource", "uid": "${DS_SUPABASE}" },
+      "targets": [
+        {
+          "rawSql": "SELECT COUNT(*) AS value FROM public.\"user\";",
+          "format": "table"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Active Listings",
+      "gridPos": { "h": 4, "w": 4, "x": 8, "y": 0 },
+      "datasource": { "type": "grafana-postgresql-datasource", "uid": "${DS_SUPABASE}" },
+      "targets": [
+        {
+          "rawSql": "SELECT COUNT(*) AS value FROM public.listing WHERE status::text = 'active';",
+          "format": "table"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Conversations Started",
+      "gridPos": { "h": 4, "w": 4, "x": 12, "y": 0 },
+      "datasource": { "type": "grafana-postgresql-datasource", "uid": "${DS_SUPABASE}" },
+      "targets": [
+        {
+          "rawSql": "SELECT COUNT(*) AS value FROM public.conversation WHERE $__timeFilter(created_at);",
+          "format": "table"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Paid Orders",
+      "gridPos": { "h": 4, "w": 4, "x": 16, "y": 0 },
+      "datasource": { "type": "grafana-postgresql-datasource", "uid": "${DS_SUPABASE}" },
+      "targets": [
+        {
+          "rawSql": "SELECT COUNT(*) AS value FROM public.transaction WHERE status::text IN ('placed', 'shipped', 'received', 'completed') AND $__timeFilter(created_at);",
+          "format": "table"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "GMV (PKR)",
+      "gridPos": { "h": 4, "w": 4, "x": 20, "y": 0 },
+      "datasource": { "type": "grafana-postgresql-datasource", "uid": "${DS_SUPABASE}" },
+      "fieldConfig": { "defaults": { "unit": "currencyPKR" } },
+      "targets": [
+        {
+          "rawSql": "SELECT COALESCE(SUM(agreed_amount), 0) AS value FROM public.transaction WHERE status::text IN ('placed', 'shipped', 'received', 'completed') AND $__timeFilter(created_at);",
+          "format": "table"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Traffic: Page Views & Listing Views Over Time",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
+      "datasource": { "type": "grafana-postgresql-datasource", "uid": "${DS_SUPABASE}" },
+      "targets": [
+        {
+          "rawSql": "SELECT $__timeGroupAlias(created_at, 1h), event_type AS metric, COUNT(*) AS value FROM public.analytics_event WHERE event_type IN ('page_view', 'listing_view', 'buy_click', 'offer_click') AND $__timeFilter(created_at) GROUP BY 1, 2 ORDER BY 1;",
+          "format": "time_series"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "barchart",
+      "title": "Buyer Conversion Funnel",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
+      "datasource": { "type": "grafana-postgresql-datasource", "uid": "${DS_SUPABASE}" },
+      "targets": [
+        {
+          "rawSql": "SELECT '1. Visits' AS stage, COUNT(DISTINCT session_id) AS total FROM public.analytics_event WHERE $__timeFilter(created_at) UNION ALL SELECT '2. Listing Views', COUNT(DISTINCT session_id) FROM public.analytics_event WHERE event_type = 'listing_view' AND $__timeFilter(created_at) UNION ALL SELECT '3. Buy / Offer Clicks', COUNT(DISTINCT session_id) FROM public.analytics_event WHERE event_type IN ('buy_click', 'offer_click') AND $__timeFilter(created_at) UNION ALL SELECT '4. Conversations', COUNT(*) FROM public.conversation WHERE $__timeFilter(created_at) UNION ALL SELECT '5. Paid Orders', COUNT(*) FROM public.transaction WHERE status::text IN ('placed', 'shipped', 'received', 'completed') AND $__timeFilter(created_at);",
+          "format": "table"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Swich Payment Gateway Events (Health & Errors)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 12 },
+      "datasource": { "type": "grafana-postgresql-datasource", "uid": "${DS_SUPABASE}" },
+      "targets": [
+        {
+          "rawSql": "SELECT $__timeGroupAlias(created_at, 1h), event_type AS metric, COUNT(*) AS value FROM public.payment_event WHERE $__timeFilter(created_at) GROUP BY 1, 2 ORDER BY 1;",
+          "format": "time_series"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "type": "table",
+      "title": "Orders Breakdown by Status & Gateway",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 12 },
+      "datasource": { "type": "grafana-postgresql-datasource", "uid": "${DS_SUPABASE}" },
+      "targets": [
+        {
+          "rawSql": "SELECT status, payment_gateway, COUNT(*) AS orders, COALESCE(SUM(agreed_amount), 0) AS gmv_pkr, COALESCE(SUM(buyer_protection_fee), 0) AS curio_fees_pkr FROM public.transaction WHERE $__timeFilter(created_at) GROUP BY status, payment_gateway ORDER BY orders DESC;",
+          "format": "table"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "type": "table",
+      "title": "Top Viewed Listings",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 20 },
+      "datasource": { "type": "grafana-postgresql-datasource", "uid": "${DS_SUPABASE}" },
+      "targets": [
+        {
+          "rawSql": "SELECT l.id, l.title, l.brand, l.price, l.status, COUNT(e.id) AS views FROM public.analytics_event e JOIN public.listing l ON l.id = e.listing_id WHERE e.event_type = 'listing_view' AND $__timeFilter(e.created_at) GROUP BY l.id, l.title, l.brand, l.price, l.status ORDER BY views DESC LIMIT 15;",
+          "format": "table"
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "type": "table",
+      "title": "Recent Payment Audit Events (Debug Log)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 20 },
+      "datasource": { "type": "grafana-postgresql-datasource", "uid": "${DS_SUPABASE}" },
+      "targets": [
+        {
+          "rawSql": "SELECT created_at, event_type, transaction_id, gateway_tx_id, status, amount, checksum_valid, error_message FROM public.payment_event ORDER BY created_at DESC LIMIT 25;",
+          "format": "table"
+        }
+      ]
+    }
+  ]
+}

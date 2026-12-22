@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Cormorant_Garamond, Jost } from "next/font/google";
 import "./globals.css";
 import { PWARegister } from "@/components/PWARegister";
+import { AnalyticsTracker } from "@/components/AnalyticsTracker";
 import TranslationProvider from "@/lib/i18n/client";
 import { getServerTranslation } from "@/lib/i18n/server";
 
@@ -57,6 +58,7 @@ export default async function RootLayout({
     >
       <body className="min-h-full flex flex-col">
         <PWARegister />
+        <AnalyticsTracker />
         <TranslationProvider defaultLocale={locale}>
           {children}
         </TranslationProvider>
