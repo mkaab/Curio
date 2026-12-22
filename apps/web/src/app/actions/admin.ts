@@ -286,3 +286,55 @@ export async function rejectListing(listingId: number, reason: string = 'Does no
   revalidatePath('/');
   return { success: true };
 }
+
+export async function getAdminConversations() {
+  const isAdmin = await checkIsAdmin();
+  if (!isAdmin) throw new Error("Unauthorized: Admin access required");
+
+  const adminClient = await createAdminClient();
+  const { data, error } = await adminClient
+    .from('conversation')
+    .select(`
+      id,
+      listing_id,
+      buyer_id,
+      seller_id,
+      last_message,
+      last_offer_status,
+      last_message_at,
+      created_at,
+      listing:listing_id(id, title, price),
+      buyer:buyer_id(id, name, email),
+      seller:seller_id(id, name, email)
+    `)
+    .order('last_message_at', { ascending: false, nullsFirst: false })
+    .limit(100);
+
+  if (error) {
+    const fallback = await adminClient
+      .from('conversation')
+      .select('id, listing_id, buyer_id, seller_id, last_message, last_offer_status, last_message_at, created_at')
+      .order('created_at', { ascending: false })
+      .limit(100);
+    if (fallback.error) throw new Error(`Failed to fetch conversations: ${fallback.error.message}`);
+    return fallback.data || [];
+  }
+
+  return data || [];
+}
+
+export async function getAdminConversationMessages(conversationId: number) {
+  const isAdmin = await checkIsAdmin();
+  if (!isAdmin) throw new Error("Unauthorized: Admin access required");
+
+  const adminClient = await createAdminClient();
+  const { data, error } = await adminClient
+    .from('chat_message')
+    .select('id, sender_id, type, text, offer_amount, offer_status, timestamp')
+    .eq('conversation_id', conversationId)
+    .order('timestamp', { ascending: true })
+    .limit(300);
+
+  if (error) throw new Error(`Failed to fetch messages: ${error.message}`);
+  return data || [];
+}

@@ -9,8 +9,15 @@
       "pluginName": "PostgreSQL"
     }
   ],
+  "id": null,
   "title": "Curio — Marketplace Command Center",
   "uid": "curio-command-center",
+  "editable": true,
+  "graphTooltip": 0,
+  "tags": ["curio"],
+  "annotations": { "list": [] },
+  "templating": { "list": [] },
+  "links": [],
   "schemaVersion": 39,
   "version": 1,
   "refresh": "30s",

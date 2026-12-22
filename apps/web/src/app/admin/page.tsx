@@ -13,13 +13,39 @@ import {
   getPendingListings,
   approveListing,
   rejectListing,
+  getAdminConversations,
+  getAdminConversationMessages,
 } from "@/app/actions/admin";
 import { parseListingImages, buildItemPath } from "@/lib/listings";
 import { Button } from "@heroui/react";
 import Link from "next/link";
 import Image from "next/image";
 
-type Tab = "listings" | "payouts" | "disputes";
+type Tab = "listings" | "payouts" | "disputes" | "conversations";
+
+interface AdminConversation {
+  id: number;
+  listing_id: number;
+  buyer_id: string;
+  seller_id: string;
+  last_message?: string | null;
+  last_offer_status?: string | null;
+  last_message_at?: string | null;
+  created_at: string;
+  listing?: { id?: number; title?: string; price?: number } | { id?: number; title?: string; price?: number }[] | null;
+  buyer?: { id?: string; name?: string; email?: string } | { id?: string; name?: string; email?: string }[] | null;
+  seller?: { id?: string; name?: string; email?: string } | { id?: string; name?: string; email?: string }[] | null;
+}
+
+interface AdminChatMessage {
+  id: number;
+  sender_id: string;
+  type: string;
+  text?: string | null;
+  offer_amount?: number | null;
+  offer_status?: string | null;
+  timestamp: string;
+}
 
 interface PendingListing {
   id: number;
@@ -48,6 +74,10 @@ export default function AdminDashboardPage() {
   const [pendingListings, setPendingListings] = useState<PendingListing[]>([]);
   const [withdrawals, setWithdrawals] = useState<any[]>([]);
   const [disputes, setDisputes] = useState<any[]>([]);
+  const [conversations, setConversations] = useState<AdminConversation[]>([]);
+  const [selectedConv, setSelectedConv] = useState<AdminConversation | null>(null);
+  const [convMessages, setConvMessages] = useState<AdminChatMessage[]>([]);
+  const [loadingMessages, setLoadingMessages] = useState(false);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
 
@@ -110,12 +140,16 @@ export default function AdminDashboardPage() {
 
       if (!dError && dData) setDisputes(dData);
 
-      // Fetch pending listings for moderation
+      // Fetch pending listings & recent conversations for moderation
       try {
-        const lData = await getPendingListings();
+        const [lData, cData] = await Promise.all([
+          getPendingListings(),
+          getAdminConversations(),
+        ]);
         setPendingListings(lData);
+        setConversations(cData as AdminConversation[]);
       } catch (err) {
-        console.error("Failed to fetch pending listings:", err);
+        console.error("Failed to fetch admin queues:", err);
       }
       
       setLoading(false);
@@ -126,6 +160,19 @@ export default function AdminDashboardPage() {
   if (isAdmin === null || loading) {
     return <CurioLoader label="Loading admin..." />;
   }
+
+  const handleSelectConversation = async (conv: AdminConversation) => {
+    setSelectedConv(conv);
+    setLoadingMessages(true);
+    try {
+      const msgs = await getAdminConversationMessages(conv.id);
+      setConvMessages(msgs as AdminChatMessage[]);
+    } catch (e: unknown) {
+      alert(e instanceof Error ? e.message : "Failed to load messages");
+    } finally {
+      setLoadingMessages(false);
+    }
+  };
 
   const handleApproveListing = async (id: number) => {
     setActionLoading(`approve-listing-${id}`);
@@ -235,6 +282,12 @@ export default function AdminDashboardPage() {
           >
             Open Disputes ({disputes.length})
           </button>
+          <button 
+            onClick={() => setActiveTab("conversations")}
+            className={`px-6 py-3 text-sm font-bold border-b-2 transition-colors whitespace-nowrap cursor-pointer ${activeTab === "conversations" ? "border-primary text-primary" : "border-transparent text-surface-tint hover:text-on-surface hover:border-surface-container"}`}
+          >
+            Conversations ({conversations.length})
+          </button>
         </div>
 
         {/* LISTING APPROVALS TAB */}
@@ -325,6 +378,129 @@ export default function AdminDashboardPage() {
                     </div>
                   );
                 })}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* CONVERSATIONS TAB */}
+        {activeTab === "conversations" && (
+          <div className="bg-surface-bright border border-surface-container rounded-2xl overflow-hidden shadow-sm animate-slide-in">
+            <div className="p-6 border-b border-surface-container bg-surface-dim/30">
+              <h2 className="text-xl font-bold text-on-surface">Buyer &amp; Seller Conversations (Read-Only)</h2>
+              <p className="text-xs text-surface-tint mt-1">Inspect chat threads for disputes, offers, or off-platform circumvention attempts.</p>
+            </div>
+
+            {conversations.length === 0 ? (
+              <div className="p-16 text-center text-surface-tint text-sm">No conversations yet.</div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-12 min-h-[520px]">
+                {/* Left: conversation list */}
+                <div className="md:col-span-5 border-b md:border-b-0 md:border-r border-surface-container max-h-[600px] overflow-y-auto divide-y divide-surface-container">
+                  {conversations.map((conv) => {
+                    const listing = Array.isArray(conv.listing) ? conv.listing[0] : conv.listing;
+                    const buyer = Array.isArray(conv.buyer) ? conv.buyer[0] : conv.buyer;
+                    const seller = Array.isArray(conv.seller) ? conv.seller[0] : conv.seller;
+                    const isSelected = selectedConv?.id === conv.id;
+
+                    return (
+                      <button
+                        key={conv.id}
+                        type="button"
+                        onClick={() => handleSelectConversation(conv)}
+                        className={`w-full text-left p-4 transition-colors cursor-pointer ${isSelected ? "bg-primary/5 border-l-4 border-l-primary" : "hover:bg-surface-dim/40"}`}
+                      >
+                        <div className="flex items-center justify-between gap-2 mb-1">
+                          <span className="font-bold text-sm text-on-surface truncate">
+                            {listing?.title || `Listing #${conv.listing_id}`}
+                          </span>
+                          {conv.last_offer_status && (
+                            <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-surface-dim text-surface-tint shrink-0">
+                              {conv.last_offer_status}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-surface-tint truncate">
+                          Buyer: <strong className="text-on-surface">{buyer?.name || conv.buyer_id.slice(0, 8)}</strong> • Seller: <strong className="text-on-surface">{seller?.name || conv.seller_id.slice(0, 8)}</strong>
+                        </p>
+                        {conv.last_message && (
+                          <p className="text-xs text-on-surface-variant truncate mt-1">{conv.last_message}</p>
+                        )}
+                        <p className="text-[11px] text-surface-tint mt-1">
+                          #{conv.id} • {new Date(conv.last_message_at || conv.created_at).toLocaleString()}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Right: thread messages */}
+                <div className="md:col-span-7 flex flex-col bg-surface/40 max-h-[600px]">
+                  {!selectedConv ? (
+                    <div className="flex-1 flex items-center justify-center p-10 text-sm text-surface-tint">
+                      Select a conversation on the left to inspect its messages.
+                    </div>
+                  ) : (
+                    <>
+                      <div className="p-4 border-b border-surface-container bg-white flex flex-wrap items-center justify-between gap-2">
+                        {(() => {
+                          const listing = Array.isArray(selectedConv.listing) ? selectedConv.listing[0] : selectedConv.listing;
+                          const buyer = Array.isArray(selectedConv.buyer) ? selectedConv.buyer[0] : selectedConv.buyer;
+                          const seller = Array.isArray(selectedConv.seller) ? selectedConv.seller[0] : selectedConv.seller;
+                          return (
+                            <>
+                              <div>
+                                <Link
+                                  href={buildItemPath(selectedConv.listing_id, listing?.title || "")}
+                                  target="_blank"
+                                  className="font-bold text-sm text-primary hover:underline"
+                                >
+                                  {listing?.title || `Listing #${selectedConv.listing_id}`}
+                                </Link>
+                                <p className="text-xs text-surface-tint">
+                                  Buyer: {buyer?.name || selectedConv.buyer_id} ({buyer?.email || "—"}) • Seller: {seller?.name || selectedConv.seller_id} ({seller?.email || "—"})
+                                </p>
+                              </div>
+                              <span className="text-xs font-mono text-surface-tint">Conv #{selectedConv.id}</span>
+                            </>
+                          );
+                        })()}
+                      </div>
+
+                      <div className="flex-1 overflow-y-auto p-4 space-y-3">
+                        {loadingMessages ? (
+                          <p className="text-sm text-surface-tint text-center py-8">Loading messages...</p>
+                        ) : convMessages.length === 0 ? (
+                          <p className="text-sm text-surface-tint text-center py-8">No messages in this conversation.</p>
+                        ) : (
+                          convMessages.map((msg) => {
+                            const isBuyerMsg = msg.sender_id === selectedConv.buyer_id;
+                            return (
+                              <div key={msg.id} className={`flex flex-col ${isBuyerMsg ? "items-start" : "items-end"}`}>
+                                <div className={`max-w-[82%] rounded-xl px-4 py-2.5 text-sm border ${isBuyerMsg ? "bg-white border-surface-container text-on-surface" : "bg-primary/10 border-primary/20 text-on-surface"}`}>
+                                  <div className="flex items-center gap-2 mb-1">
+                                    <span className={`text-[10px] font-bold uppercase ${isBuyerMsg ? "text-blue-600" : "text-primary"}`}>
+                                      {isBuyerMsg ? "Buyer" : "Seller"}
+                                    </span>
+                                    <span className="text-[10px] text-surface-tint">
+                                      {new Date(msg.timestamp).toLocaleString()}
+                                    </span>
+                                  </div>
+                                  {msg.offer_amount ? (
+                                    <p className="font-bold text-primary">
+                                      Offer: Rs {Number(msg.offer_amount).toLocaleString()} {msg.offer_status ? `(${msg.offer_status})` : ""}
+                                    </p>
+                                  ) : null}
+                                  {msg.text && <p className="whitespace-pre-wrap break-words">{msg.text}</p>}
+                                </div>
+                              </div>
+                            );
+                          })
+                        )}
+                      </div>
+                    </>
+                  )}
+                </div>
               </div>
             )}
           </div>

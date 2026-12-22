@@ -1,4 +1,5 @@
 import { SupabaseClient } from '@supabase/supabase-js';
+import { pushLogToLoki } from '@/lib/loki-logger';
 
 export type PaymentEventType =
   | 'initiate'
@@ -50,16 +51,19 @@ export async function logPaymentEvent(
     error: input.errorMessage ?? null,
   };
 
-  if (
+  const isError =
     input.eventType === 'error' ||
     input.eventType === 'initiate_error' ||
     input.eventType === 'checksum_failed' ||
-    input.eventType === 'amount_mismatch'
-  ) {
+    input.eventType === 'amount_mismatch';
+
+  if (isError) {
     console.error(JSON.stringify(entry));
   } else {
     console.log(JSON.stringify(entry));
   }
+
+  pushLogToLoki(isError ? 'error' : 'info', entry.scope, entry);
 
   try {
     const parsedTxId =

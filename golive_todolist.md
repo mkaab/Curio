@@ -17,7 +17,7 @@ Pre-launch checklist based on the codebase & compliance review.
   - Validate `amount > 0` in `createTransaction`.
   - Require `isBuyer` when transitioning to `completed`.
   - Trigger `creditSellerEarning` server-side inside `updateTransactionStatusSecure` when status becomes `received` (instead of from the browser in `chat/[id]/page.tsx`).
-- [ ] **Verify Supabase RLS policies**: ensure users cannot directly update their own `is_admin` or `verification_status` columns on the `user` table, and export RLS policies into `supabase/migrations/`.
+- [x] **Verify Supabase RLS policies**: ensure users cannot directly update their own `is_admin` or `verification_status` columns on the `user` table, and export RLS policies into `supabase/migrations/`. (`supabase/migrations/20261223021000_harden_rls_and_column_guards.sql`)
 
 ## 3. Compliance & Content
 - [ ] Remove/deactivate all dummy listings once real listings are uploaded.
