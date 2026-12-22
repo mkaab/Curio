@@ -2,6 +2,7 @@
 
 import { createClient, createAdminClient } from '@/lib/supabase/server'
 import { calculatePricing } from '@/lib/pricing'
+import { pushLogToLoki } from '@/lib/loki-logger'
 
 export async function updateTransactionStatusSecure(transactionId: number, newStatus: string) {
   const userClient = await createClient()
@@ -62,6 +63,14 @@ export async function updateTransactionStatusSecure(transactionId: number, newSt
 
   if (updateError) throw new Error("Failed to update status")
 
+  pushLogToLoki('info', 'order.status', {
+    event: 'status_updated',
+    transactionId,
+    from: tx.status,
+    to: newStatus,
+    actorId: userId,
+  })
+
   // Credit seller wallet server-side when buyer confirms receipt on online orders
   if (newStatus === 'received' && tx.payment_gateway !== 'cod') {
     try {
@@ -69,6 +78,11 @@ export async function updateTransactionStatusSecure(transactionId: number, newSt
       await creditSellerEarning(transactionId)
     } catch (creditErr) {
       console.error("Failed to credit seller earning server-side:", creditErr)
+      pushLogToLoki('error', 'order.status', {
+        event: 'seller_credit_failed',
+        transactionId,
+        error: creditErr instanceof Error ? creditErr.message : String(creditErr),
+      })
     }
   }
 
@@ -112,6 +126,14 @@ export async function placeOrderCOD(transactionId: number) {
     .eq('id', tx.listing_id)
     .eq('status', 'active')
 
+  pushLogToLoki('info', 'order.cod', {
+    event: 'cod_placed',
+    transactionId,
+    listingId: tx.listing_id,
+    buyerId: user.id,
+    amount: tx.agreed_amount,
+  })
+
   return { success: true }
 }
 
@@ -153,5 +175,11 @@ export async function createTransaction(conversationId: number, amount: number) 
   })
 
   if (txErr) throw new Error("Failed to create transaction: " + txErr.message)
+  pushLogToLoki('info', 'order.create', {
+    event: 'transaction_created',
+    conversationId,
+    listingId: conv.listing_id,
+    amount,
+  })
   return { success: true }
 }

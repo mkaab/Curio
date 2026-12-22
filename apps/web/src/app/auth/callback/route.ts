@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
+import { pushLogToLoki } from '@/lib/loki-logger'
 
 export async function GET(request: Request) {
   const requestUrl = new URL(request.url)
@@ -41,14 +42,20 @@ export async function GET(request: Request) {
           email_verified: data.user.user_metadata?.email_verified ?? true,
         })
         
+        pushLogToLoki('info', 'auth.callback', { event: 'new_oauth_signup', userId: data.user.id })
         // Redirect to origin for new users
         return NextResponse.redirect(`${origin}/`)
       }
       
+      pushLogToLoki('info', 'auth.callback', { event: 'login_success', userId: data.user.id })
       return NextResponse.redirect(`${origin}${next}`)
+    }
+    if (error) {
+      pushLogToLoki('warn', 'auth.callback', { event: 'exchange_failed', error: error.message })
     }
   }
 
+  pushLogToLoki('warn', 'auth.callback', { event: 'auth_callback_failed', hasCode: Boolean(code) })
   // return the user to an error page with instructions
   return NextResponse.redirect(`${origin}/login?error=Could not authenticate`)
 }

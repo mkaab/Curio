@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { createClient, createAdminClient } from '@/lib/supabase/server';
 import { rateLimit } from '@/lib/rate-limit';
+import { pushLogToLoki } from '@/lib/loki-logger';
 
 export async function POST(request: Request) {
   try {
@@ -49,8 +50,9 @@ export async function POST(request: Request) {
 
     const formattedCnic = `${match[1]}-${match[2]}-${match[3]}`;
     
-    // Update user in database
-    const { error } = await supabase
+    // Update user in database using admin client (protected by RLS column guard trigger)
+    const adminClient = await createAdminClient();
+    const { error } = await adminClient
       .from('user')
       .update({
         cnic_number: formattedCnic,
@@ -60,6 +62,7 @@ export async function POST(request: Request) {
 
     if (error) {
        console.error("DB Update Error:", error);
+       pushLogToLoki('warn', 'kyc.cnic', { event: 'cnic_update_failed', userId: user.id, code: error.code, error: error.message });
        if (error.code === '23505') {
          return NextResponse.json({
            success: false,
@@ -69,6 +72,8 @@ export async function POST(request: Request) {
        throw error;
     }
 
+    pushLogToLoki('info', 'kyc.cnic', { event: 'cnic_verified', userId: user.id });
+
     return NextResponse.json({ 
       success: true, 
       cnic: formattedCnic,
@@ -77,6 +82,7 @@ export async function POST(request: Request) {
 
   } catch (error: any) {
     console.error("Verification Error:", error);
+    pushLogToLoki('error', 'kyc.cnic', { event: 'cnic_error', error: error?.message || String(error) });
     return NextResponse.json({ success: false, error: "Internal server error during verification." }, { status: 500 });
   }
 }

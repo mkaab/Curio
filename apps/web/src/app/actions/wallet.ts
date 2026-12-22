@@ -2,6 +2,7 @@
 
 import { createClient, createAdminClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
+import { pushLogToLoki } from '@/lib/loki-logger'
 
 // Enums matching our DB schema
 export type WalletTxType = 'deposit' | 'withdrawal' | 'sale_earning' | 'refund' | 'platform_fee'
@@ -118,6 +119,10 @@ export async function requestWithdrawal(userId: string, amount: number) {
       status: 'pending',
       reference_note: 'User initiated withdrawal'
     })
+
+  if (!insertError) {
+    pushLogToLoki('info', 'wallet.withdrawal', { event: 'withdrawal_requested', userId, amount })
+  }
 
   if (insertError) {
     if (insertError.message.includes('wallet_balance_check')) {

@@ -2,6 +2,7 @@
 
 import { createClient, createAdminClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
+import { pushLogToLoki } from '@/lib/loki-logger';
 
 export async function checkIsAdmin() {
   const userClient = await createClient();
@@ -52,6 +53,7 @@ export async function markWithdrawalCompleted(transactionId: string) {
 
   revalidatePath('/admin');
   revalidatePath('/profile');
+  pushLogToLoki('info', 'admin.payout', { event: 'withdrawal_completed', transactionId, amount: Math.abs(tx.amount) });
   return { success: true };
 }
 
@@ -101,6 +103,7 @@ export async function rejectWithdrawal(transactionId: string, reason: string = '
 
   revalidatePath('/admin');
   revalidatePath('/profile');
+  pushLogToLoki('warn', 'admin.payout', { event: 'withdrawal_rejected', transactionId, reason });
   return { success: true };
 }
 
@@ -178,6 +181,7 @@ export async function resolveDispute(disputeId: number, decision: 'refund_buyer'
   ]);
 
   revalidatePath('/admin');
+  pushLogToLoki('info', 'admin.dispute', { event: 'dispute_resolved', disputeId, decision, transactionId: tx.id });
   return { success: true };
 }
 
@@ -241,6 +245,7 @@ export async function approveListing(listingId: number) {
 
   revalidatePath('/admin');
   revalidatePath('/');
+  pushLogToLoki('info', 'admin.moderation', { event: 'listing_approved', listingId });
   return { success: true };
 }
 
@@ -284,6 +289,7 @@ export async function rejectListing(listingId: number, reason: string = 'Does no
 
   revalidatePath('/admin');
   revalidatePath('/');
+  pushLogToLoki('warn', 'admin.moderation', { event: 'listing_rejected', listingId, reason });
   return { success: true };
 }
 

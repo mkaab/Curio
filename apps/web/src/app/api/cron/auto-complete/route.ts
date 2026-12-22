@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { pushLogToLoki } from '@/lib/loki-logger';
 
 // Setup admin client to bypass RLS for cron jobs
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
@@ -81,11 +82,18 @@ export async function GET(req: Request) {
       }
     }
 
+    pushLogToLoki(errors.length > 0 ? 'warn' : 'info', 'cron.auto_complete', {
+      event: 'cron_finished',
+      completedCount,
+      errorCount: errors.length,
+    });
+
     return NextResponse.json({ 
       message: `Successfully auto-completed ${completedCount} transactions`,
       errors: errors.length > 0 ? errors : undefined
     });
   } catch (error: any) {
+    pushLogToLoki('error', 'cron.auto_complete', { event: 'cron_failed', error: error?.message || String(error) });
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }
