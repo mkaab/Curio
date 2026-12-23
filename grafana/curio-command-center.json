@@ -7,6 +7,14 @@
       "type": "datasource",
       "pluginId": "grafana-postgresql-datasource",
       "pluginName": "PostgreSQL"
+    },
+    {
+      "name": "DS_LOKI",
+      "label": "Grafana Cloud Loki",
+      "description": "Loki logs datasource (grafanacloud-...-logs)",
+      "type": "datasource",
+      "pluginId": "loki",
+      "pluginName": "Loki"
     }
   ],
   "id": null,
@@ -178,6 +186,27 @@
         {
           "rawSql": "SELECT created_at, event_type, transaction_id, gateway_tx_id, status, amount, checksum_valid, error_message FROM public.payment_event ORDER BY created_at DESC LIMIT 25;",
           "format": "table"
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "type": "logs",
+      "title": "Live App, Payment & Error Logs (Loki)",
+      "gridPos": { "h": 10, "w": 24, "x": 0, "y": 28 },
+      "datasource": { "type": "loki", "uid": "${DS_LOKI}" },
+      "options": {
+        "showTime": true,
+        "showLabels": true,
+        "wrapLogMessage": true,
+        "prettifyLogMessage": true,
+        "sortOrder": "Descending",
+        "enableLogDetails": true
+      },
+      "targets": [
+        {
+          "expr": "{app=\"curio-web\"}",
+          "queryType": "range"
         }
       ]
     }

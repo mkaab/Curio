@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient as createServerSupabaseClient, createAdminClient } from '@/lib/supabase/server';
+import { pushLogToLoki } from '@/lib/loki-logger';
 
 const ALLOWED_EVENTS = new Set([
   'page_view',
@@ -60,6 +61,14 @@ export async function POST(request: Request) {
       referrer,
       device: isMobile ? 'mobile' : 'desktop',
       metadata,
+    });
+
+    pushLogToLoki('info', 'web.analytics', {
+      event: eventType,
+      path,
+      listingId,
+      device: isMobile ? 'mobile' : 'desktop',
+      userId,
     });
 
     return new NextResponse(null, { status: 204 });

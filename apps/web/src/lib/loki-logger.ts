@@ -49,6 +49,14 @@ export function pushLogToLoki(
     body,
     signal: controller.signal,
   })
-    .catch(() => {})
+    .then(async (res) => {
+      if (!res.ok) {
+        const text = await res.text().catch(() => '');
+        console.error(`[loki] push failed (${res.status}): ${text.slice(0, 200)}`);
+      }
+    })
+    .catch((err) => {
+      console.error(`[loki] network error: ${err instanceof Error ? err.message : String(err)}`);
+    })
     .finally(() => clearTimeout(timeout));
 }
